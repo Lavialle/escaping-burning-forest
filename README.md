@@ -10,7 +10,7 @@ Implémentation d'un algorithme de recherche du plus court chemin pour trouver d
   - [Dijkstra](src/escaping_burning_forest/algorithms/dijkstra.py) : Garantit le plus court chemin en termes de coût total, plus adapté si on ajoute des coûts variables, équivalent à A* avec une heuristique nulle ;
   - [A*](src/escaping_burning_forest/algorithms/astar.py) : Utilise une heuristique pour guider la recherche, performances dépendantes de la taille de la grille ;
   - [D* Lite](src/escaping_burning_forest/algorithms/dstar.py) : Optimisé pour les environnements dynamiques — l'instance persiste entre les ticks et replanifie incrémentalement (offset k_m, file de priorité à suppression paresseuse), seule la région affectée par les changements est retraitée ;
-- Visualisation en temps réel
+- Affichage de la grille initiale et sortie de la trajectoire au format `UDLR`
 - Tests unitaires et benchmarks
 
 ## Installation
@@ -104,6 +104,7 @@ escaping-burning-forest/
 │   ├── grid1.txt ... grid4.txt
 │   └── test1.txt ... test5.txt
 └── tests/                      # Suite pytest
+    ├── test_dstar_incremental.py
     ├── test_fire_awareness.py
     ├── test_fire_propagation.py
     ├── test_pathfinding.py
@@ -263,6 +264,7 @@ La suite pytest couvre quatre axes :
 2. **Propagation du feu** ([`tests/test_fire_propagation.py`](tests/test_fire_propagation.py)) : propagation simple, multi-sources, mode simulation.
 3. **Anticipation du feu** ([`tests/test_fire_awareness.py`](tests/test_fire_awareness.py)) : `will_burn` avance bien le feu dans le temps ; aucun algorithme ne propose un chemin passant par une case qui brûlera avant le passage de l'agent.
 4. **Rejouabilité** ([`tests/test_simulation.py`](tests/test_simulation.py)) : la trajectoire `UDLR` produite est rejouée sur la grille d'origine avec propagation du feu — chaque pas doit être praticable au moment où il est joué et se terminer sur une sortie.
+5. **D\* Lite incrémental** ([`tests/test_dstar_incremental.py`](tests/test_dstar_incremental.py)) : optimalité identique à BFS sur grilles aléatoires, cohérence du replan persistant avec un planificateur neuf, replans nettement moins coûteux que le plan initial, réinitialisation quand la sortie visée change.
 
 ```bash
 uv run pytest
