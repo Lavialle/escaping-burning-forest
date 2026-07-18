@@ -6,30 +6,26 @@ Implémentation d'un algorithme de recherche du plus court chemin pour trouver d
 ## Fonctionnalités
 - Simulation de la propagation du feu avec un automate cellulaire implémenté dans la classe `Forest`
 - Quatre algorithmes de pathfinding dont l'utilisation peut varier en fonction du but recherché :
-  - [Breadth-First Search](algorithms/bfs.py) : Garantit le chemin avec le moins d'étapes, approche greedy consommatrice de mémoire, peu adapté pour les grands graphes ;
-  - [Dijkstra](algorithms/dijkstra.py) : Garantit le plus court chemin en termes de coût total, plus adapté si on ajoute des coûts variables, équivalent à A* avec une heuristique nulle ;
-  - [A*](algorithms/astar.py) : Utilise une heuristique pour guider la recherche, performances dépendantes de la taille de la grille ;
-  - [D* Lite](algorithms/dstar.py) : Optimisé pour les environnements dynamiques (probabilistes et pas seulement déterministes), stable sur de grandes grilles ;
+  - [Breadth-First Search](src/escaping_burning_forest/algorithms/bfs.py) : Garantit le chemin avec le moins d'étapes, approche greedy consommatrice de mémoire, peu adapté pour les grands graphes ;
+  - [Dijkstra](src/escaping_burning_forest/algorithms/dijkstra.py) : Garantit le plus court chemin en termes de coût total, plus adapté si on ajoute des coûts variables, équivalent à A* avec une heuristique nulle ;
+  - [A*](src/escaping_burning_forest/algorithms/astar.py) : Utilise une heuristique pour guider la recherche, performances dépendantes de la taille de la grille ;
+  - [D* Lite](src/escaping_burning_forest/algorithms/dstar.py) : Optimisé pour les environnements dynamiques (probabilistes et pas seulement déterministes), stable sur de grandes grilles ;
 - Visualisation en temps réel
 - Tests unitaires et benchmarks
 
 ## Installation
 Prérequis :
-- Python 3.8 ou supérieur
-- pip
+- Python 3.10 ou supérieur
+- [uv](https://docs.astral.sh/uv/)
 
-1. Télécharger le dossier test5 et se rendre dans le répertoire : 
-```sh
-cd path/to/the/file/test5
-```
-2. Installer les dépendances à l'aide de la commande `pip` :
 ```bash
-pip install -r requirements.txt
+git clone <repo> && cd escaping-burning-forest
+uv sync
 ```
 ## Instructions d'utilisation
-Dans le répertoire test5, exécuter le script python à l'aide de la commande suivante, en précisant éventuellement l'algorithme souhaité pour la recherche de plus court chemin (D* Lite par défaut):
+Exécuter la commande suivante, en précisant éventuellement l'algorithme souhaité pour la recherche de plus court chemin (D* Lite par défaut) :
 ```bash
-python autotraj.py <path/to/grid.txt> [algorithme]
+uv run autotraj <path/to/grid.txt> [algorithme]
 ```
 ### Arguments
 - `path/to/grid.txt` : Chemin vers le fichier de grille (requis)
@@ -90,24 +86,28 @@ Exemple de grille :
 ## Structure du projet
 ### Arborescence
 ```
-test5/
-├── autotraj.py             # Programme principal
-├── forest.py               # Classe Forest et propagation du feu
-├── pathfinder.py           # Classe abstraite et algorithmes de pathfinding
-├── tree.py                 # Classe Tree pour les cellules
-├── error_handler.py        # Validation des entrées
-├── algorithms/             # Répertoire qui contient les implémentations en classe filles des algorithmes.
-    ├── astar.py 
-    ├── bfs.py
-    ├── dijkstra.py
-    └── dstar.py
-├── grids/              # Grilles de test
-    ├── grid1.txt
-    ├── grid2.txt
-    └── ...
-├── test_pathfinding.py         # Module de tests pour déterminer si un chemin est trouvé par les algorithmes.
-├── test_fire_propagation.py    # Module de tests pour la propagation du feu.
-└── benchmark_algos.py          # Benchmark pour estimer les performances des différents algotihmes.   
+escaping-burning-forest/
+├── pyproject.toml              # Métadonnées, dépendances (uv), config ruff/pytest
+├── src/escaping_burning_forest/
+│   ├── autotraj.py             # Programme principal (point d'entrée `autotraj`)
+│   ├── forest.py               # Classe Forest et propagation du feu
+│   ├── pathfinder.py           # Classe abstraite + temps d'arrivée du feu (BFS multi-source)
+│   ├── tree.py                 # Classe Tree pour les cellules
+│   ├── error_handler.py        # Validation des entrées
+│   ├── benchmark_algos.py      # Benchmark des performances des algorithmes
+│   └── algorithms/             # Implémentations en classes filles des algorithmes
+│       ├── astar.py
+│       ├── bfs.py
+│       ├── dijkstra.py
+│       └── dstar.py
+├── grids/                      # Grilles d'exemple
+│   ├── grid1.txt ... grid4.txt
+│   └── test1.txt ... test5.txt
+└── tests/                      # Suite pytest
+    ├── test_fire_awareness.py
+    ├── test_fire_propagation.py
+    ├── test_pathfinding.py
+    └── test_simulation.py
 ```
 ### Diagramme de classes
 
@@ -152,7 +152,6 @@ classDiagram
         +rhs: float
         +__init__(tree: Tree)
         +__lt__(other: DStarNode): bool
-        +is_consistent(): bool
     }
 
 
@@ -255,24 +254,22 @@ sequenceDiagram
 ## Validation et tests 
 
 ### Tests unitaires
-Le projet comprend deux modules de tests principaux :
+La suite pytest couvre quatre axes :
 
-1. **Test des algorithmes de pathfinding** ([`test_pathfinding.py`](test_pathfinding.py))
-- Vérifie le fonctionnement des 4 algorithmes (BFS, Dijkstra, A*, D* Lite)
-- Teste les cas simples (chemin direct)
-- Teste les cas sans solution
+1. **Pathfinding** ([`tests/test_pathfinding.py`](tests/test_pathfinding.py)) : les 4 algorithmes trouvent un chemin quand il existe, aucun sinon.
+2. **Propagation du feu** ([`tests/test_fire_propagation.py`](tests/test_fire_propagation.py)) : propagation simple, multi-sources, mode simulation.
+3. **Anticipation du feu** ([`tests/test_fire_awareness.py`](tests/test_fire_awareness.py)) : `will_burn` avance bien le feu dans le temps ; aucun algorithme ne propose un chemin passant par une case qui brûlera avant le passage de l'agent.
+4. **Rejouabilité** ([`tests/test_simulation.py`](tests/test_simulation.py)) : la trajectoire `UDLR` produite est rejouée sur la grille d'origine avec propagation du feu — chaque pas doit être praticable au moment où il est joué et se terminer sur une sortie.
+
 ```bash
-python -m unittest test_pathfinding.py -v
+uv run pytest
 ```
-2. **Test de la propagation du feu**([`test_fire_propagation.py`](test_fire_propagation.py))
-- Vérifie la propagation basique du feu
-- Vérifie la propagation depuis plusieurs sources
-- Teste le mode simulation
+Lint et format :
 ```bash
-python -m unittest test_fire_propagation.py -v
+uv run ruff check src tests && uv run ruff format --check src tests
 ```
 ### Benchmarks de performance
-Le module ([benchmark_algos.py](benchmark_algos.py)) permet de comparer les performances des différents algorithmes :
+Le module ([benchmark_algos.py](src/escaping_burning_forest/benchmark_algos.py)) permet de comparer les performances des différents algorithmes :
 - Mesure du temps d'exécution
 - Comparaison de la longueur des chemins trouvés
 ### Validation des entrées
