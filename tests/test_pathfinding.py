@@ -1,9 +1,9 @@
 import unittest
-from forest import Forest
-from algorithms.astar import AStarPathFinder
-from algorithms.dstar import DStarPathFinder
-from algorithms.dijkstra import DijkstraPathFinder
-from algorithms.bfs import BFSPathFinder
+from escaping_burning_forest.forest import Forest
+from escaping_burning_forest.algorithms.astar import AStarPathFinder
+from escaping_burning_forest.algorithms.dstar import DStarPathFinder
+from escaping_burning_forest.algorithms.dijkstra import DijkstraPathFinder
+from escaping_burning_forest.algorithms.bfs import BFSPathFinder
 
 class TestPathFinding(unittest.TestCase):
     def setUp(self):

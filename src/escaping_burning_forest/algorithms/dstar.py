@@ -9,7 +9,7 @@ comparaison entre noeuds (méthode __lt__), vérifie la consistance du noeud, fa
 structure Tree.
 
 """
-from pathfinder import PathFinder
+from ..pathfinder import PathFinder
 from heapq import heappush, heappop
 
 class DStarNode:

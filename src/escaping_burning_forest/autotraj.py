@@ -7,8 +7,8 @@ Le script prend en charge les arguments de la ligne de commande pour spécifier 
 import sys
 import time
 
-from forest import Forest
-from error_handler import ErrorHandler
+from .forest import Forest
+from .error_handler import ErrorHandler
 
 def try_next_exit(forest, grid_content, path_string="", algorithm="dstar"):
     """

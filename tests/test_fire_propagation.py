@@ -1,6 +1,6 @@
 import unittest
-from forest import Forest
-from tree import Tree
+from escaping_burning_forest.forest import Forest
+from escaping_burning_forest.tree import Tree
 
 class TestFirePropagation(unittest.TestCase):
     def setUp(self):

@@ -3,7 +3,7 @@ L'objectif de cette classe héritée de PathFinder est de trouver un chemin sûr
 l'algorithme A* 'A-Star'.
 '''
 
-from pathfinder import PathFinder
+from ..pathfinder import PathFinder
 from heapq import heappush, heappop
 
 class AStarPathFinder(PathFinder):

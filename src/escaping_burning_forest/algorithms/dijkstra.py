@@ -2,7 +2,7 @@
 L'objectif de cette classe héritée de PathFinder est de trouver un chemin sûr de S à E en évitant le feu en utilisant
 l'algorithme de Dijkstra.
 '''
-from pathfinder import PathFinder
+from ..pathfinder import PathFinder
 from queue import PriorityQueue
 
 class DijkstraPathFinder(PathFinder):

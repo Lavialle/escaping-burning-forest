@@ -6,6 +6,11 @@ __pycache__/
 # Environments
 .env/
 venv/
+.venv/
+
+# Build
+dist/
+*.egg-info/
 
 # IDE files
 .vscode/

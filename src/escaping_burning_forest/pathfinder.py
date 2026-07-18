@@ -6,7 +6,7 @@ et connaître l'état (en feu ou sain) d'une case à un jusqu'à un instant donn
 '''
 
 from abc import ABC, abstractmethod
-from forest import Forest
+from .forest import Forest
 
 class PathFinder(ABC):
     def __init__(self, forest):

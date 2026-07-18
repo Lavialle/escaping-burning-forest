@@ -4,8 +4,8 @@ Il utilise la classe Forest pour gérer la grille et les arbres, et mesure le te
 '''
 
 import time
-from forest import Forest
-from error_handler import ErrorHandler
+from .forest import Forest
+from .error_handler import ErrorHandler
 
 def run_benchmark(grid_file, num_runs=5):
     """

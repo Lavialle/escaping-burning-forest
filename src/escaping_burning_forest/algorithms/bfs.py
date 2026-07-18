@@ -2,7 +2,7 @@
 L'objectid de cette classe héritée de PathFinder est de trouver un chemin sûr de S à E en évitant le feu en utilisant
 l'algorithme BFS 'Breadth-First Search'.
 '''
-from pathfinder import PathFinder
+from ..pathfinder import PathFinder
 from collections import deque
 
 class BFSPathFinder(PathFinder):

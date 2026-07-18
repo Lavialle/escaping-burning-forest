@@ -1,0 +1,32 @@
+[project]
+name = "escaping-burning-forest"
+version = "1.0.0"
+description = "Recherche de chemin d'évacuation dans une forêt en feu (automate cellulaire + BFS/Dijkstra/A*/D* Lite)"
+readme = "README.md"
+license = { file = "LICENCES/MIT.md" }
+authors = [{ name = "Ange Lavialle", email = "ange.lavialle@pm.me" }]
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+autotraj = "escaping_burning_forest.autotraj:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.12",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.0,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

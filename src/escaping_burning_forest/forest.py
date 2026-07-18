@@ -9,7 +9,7 @@ Les méthodes sort_exits_by_distance et find_path sont utilisées pour trouver l
 La méthode move_to_next_position permet de déplacer S vers la prochaine position et retourne la direction du mouvement.
 '''
 
-from tree import Tree
+from .tree import Tree
 
 class Forest:
     def __init__(self, grid):
@@ -84,16 +84,16 @@ class Forest:
             List[Tuple[int, int]]: Liste des coordonnées du chemin ou None
         """
         if algorithm == "dstar":
-            from algorithms.dstar import DStarPathFinder
+            from .algorithms.dstar import DStarPathFinder
             pathfinder = DStarPathFinder(self)
         elif algorithm == "astar":
-            from algorithms.astar import AStarPathFinder
+            from .algorithms.astar import AStarPathFinder
             pathfinder = AStarPathFinder(self)
         elif algorithm == "bfs":
-            from algorithms.bfs import BFSPathFinder
+            from .algorithms.bfs import BFSPathFinder
             pathfinder = BFSPathFinder(self)
         elif algorithm == "dijkstra":
-            from algorithms.dijkstra import DijkstraPathFinder
+            from .algorithms.dijkstra import DijkstraPathFinder
             pathfinder = DijkstraPathFinder(self)
         else:
             raise ValueError(f"Unknown algorithm: {algorithm}")
