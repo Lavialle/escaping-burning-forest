@@ -10,6 +10,7 @@ dependencies = []
 
 [project.scripts]
 autotraj = "escaping_burning_forest.autotraj:main"
+benchmark = "escaping_burning_forest.benchmark_algos:main"
 
 [dependency-groups]
 dev = [

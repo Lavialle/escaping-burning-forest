@@ -274,9 +274,13 @@ Lint et format :
 uv run ruff check src tests && uv run ruff format --check src tests
 ```
 ### Benchmarks de performance
-Le module ([benchmark_algos.py](src/escaping_burning_forest/benchmark_algos.py)) permet de comparer les performances des différents algorithmes :
-- Mesure du temps d'exécution
-- Comparaison de la longueur des chemins trouvés
+Le module ([benchmark_algos.py](src/escaping_burning_forest/benchmark_algos.py)) compare les algorithmes sous deux régimes :
+1. **Coût d'amorçage (one-shot)** : une planification unique sur une forêt neuve — le régime où A* domine par construction, et où D* Lite paie son infrastructure sans l'amortir.
+2. **Régime établi (épisode complet)** : la boucle réelle plan → pas → propagation → replanification jusqu'à la sortie ou la mort. D* Lite y persiste entre les ticks et ne retraite que la région affectée (expansions comptées et affichées) ; le verdict final donne le point de rentabilité vs A*.
+
+```bash
+uv run benchmark [grille] [--runs N]   # défaut : grids/grid4.txt, 5 runs
+```
 ### Validation des entrées
 La classe `ErrorHandler` vérifie :
 
