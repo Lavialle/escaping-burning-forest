@@ -3,6 +3,10 @@ __pycache__/
 *.py[cod]
 *$py.class
 
+# Caches d'outils (régénérés à chaque run)
+.pytest_cache/
+.ruff_cache/
+
 # Environments
 .env/
 venv/
