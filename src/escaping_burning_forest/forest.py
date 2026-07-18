@@ -10,8 +10,13 @@ court entre S et E. La méthode move_to_next_position permet de déplacer S vers
 position et retourne la direction du mouvement.
 """
 
-from .pathfinder import Pos, manhattan_distance
+from typing import TYPE_CHECKING
+
+from .pathfinder import PathFinder, Pos, manhattan_distance
 from .tree import Tree
+
+if TYPE_CHECKING:
+    from .algorithms.dstar import DStarPathFinder
 
 
 class Forest:
@@ -20,6 +25,8 @@ class Forest:
         self.trees: dict[Pos, Tree] = {}  # Dictionnaire des arbres {(x,y): Tree}
         self.start_pos: Pos = (-1, -1)  # Position de départ (S)
         self.exits: list[Pos] = []  # Liste des sorties (E)
+        self.fire_ticks = 0  # Nombre de pas de propagation effectués
+        self._dstar: DStarPathFinder | None = None  # Planificateur persistant entre les ticks
         self.generate_forest(grid)
 
     def generate_forest(self, forest: list[str]) -> None:
@@ -37,31 +44,30 @@ class Forest:
                     elif forest[i][j] == "E":
                         self.exits.append((i, j))
 
-    def spread_fire(self, simulate: bool = False) -> bool | set[Pos]:
+    def spread_fire(self, simulate: bool = False) -> set[Pos]:
         """
         Propage le feu d'un pas dans la forêt.
         Args:
-            simulate: si True, ne modifie pas la forêt mais retourne les positions qui prendront feu
+            simulate: si True, ne modifie pas la forêt
         Returns:
-            bool ou set: True si le feu s'est propagé, ou ensemble des positions si simulate=True
+            Ensemble des positions qui prennent feu à ce pas
         """
         trees_to_burn: set[Pos] = set()
-        fire_spread = False
 
         for tree in self.trees.values():
             if tree.state == 1:
                 for neighbor in tree.get_neighbors(self):
                     if neighbor.state in [0, 2]:
                         trees_to_burn.add((neighbor.x, neighbor.y))
-                        fire_spread = True
 
         if simulate:
             return trees_to_burn
 
         for pos in trees_to_burn:
             self.trees[pos].state = 1
+        self.fire_ticks += 1
 
-        return fire_spread
+        return trees_to_burn
 
     def sort_exits_by_distance(self) -> None:
         """Trie les sorties de la plus proche à la plus éloignée de S"""
@@ -78,7 +84,11 @@ class Forest:
         if algorithm == "dstar":
             from .algorithms.dstar import DStarPathFinder
 
-            pathfinder = DStarPathFinder(self)
+            # Instance persistante tant que la sortie visée ne change pas :
+            # les appels suivants replanifient incrémentalement (D* Lite)
+            if self._dstar is None or self._dstar.goal_pos != self.exits[0]:
+                self._dstar = DStarPathFinder(self)
+            pathfinder: PathFinder = self._dstar
         elif algorithm == "astar":
             from .algorithms.astar import AStarPathFinder
 

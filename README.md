@@ -9,7 +9,7 @@ Implémentation d'un algorithme de recherche du plus court chemin pour trouver d
   - [Breadth-First Search](src/escaping_burning_forest/algorithms/bfs.py) : Garantit le chemin avec le moins d'étapes, approche greedy consommatrice de mémoire, peu adapté pour les grands graphes ;
   - [Dijkstra](src/escaping_burning_forest/algorithms/dijkstra.py) : Garantit le plus court chemin en termes de coût total, plus adapté si on ajoute des coûts variables, équivalent à A* avec une heuristique nulle ;
   - [A*](src/escaping_burning_forest/algorithms/astar.py) : Utilise une heuristique pour guider la recherche, performances dépendantes de la taille de la grille ;
-  - [D* Lite](src/escaping_burning_forest/algorithms/dstar.py) : Optimisé pour les environnements dynamiques (probabilistes et pas seulement déterministes), stable sur de grandes grilles ;
+  - [D* Lite](src/escaping_burning_forest/algorithms/dstar.py) : Optimisé pour les environnements dynamiques — l'instance persiste entre les ticks et replanifie incrémentalement (offset k_m, file de priorité à suppression paresseuse), seule la région affectée par les changements est retraitée ;
 - Visualisation en temps réel
 - Tests unitaires et benchmarks
 
@@ -150,19 +150,22 @@ classDiagram
         +tree: Tree
         +g: float
         +rhs: float
+        +queue_key: Tuple
+        +in_queue: bool
         +__init__(tree: Tree)
-        +__lt__(other: DStarNode): bool
     }
 
 
     class DStarPathFinder {
         +states: Dict[Tuple, DStarNode]
-        +queue: List[DStarNode]
+        +queue: List[Tuple]
         +goal: DStarNode
-        +initialize_states()
-        +calculate_key(state: DStarNode): Tuple
-        +heuristic(state: DStarNode): float
-        +get_walkable_neighbors(state: DStarNode): List[DStarNode]
+        +k_m: float
+        +expansions: int
+        +calculate_key(node: DStarNode): Tuple
+        +update_vertex(node: DStarNode)
+        +compute_shortest_path()
+        +get_walkable_neighbors(node: DStarNode): List[DStarNode]
     }
 
     class AStarPathFinder {

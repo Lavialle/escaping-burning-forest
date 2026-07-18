@@ -1,12 +1,15 @@
 """
-Cette classe implémente l'algorithme D* Lite (dérivé de A*) pour trouver le chemin le plus
-court en évitant les zones en feu, ainsi que les arbres. Cet algorithme est optimisé pour la
-planification de chemin en environnement dynamique.
-La classe DStarNode enveloppe un Tree et stocke les valeurs g et rhs utilisées par D*,
-ainsi que la clé de priorité pour la file de priorité.
+Cette classe implémente l'algorithme D* Lite (Koenig & Likhachev 2002) : recherche arrière
+depuis la sortie, persistante entre les ticks. Le premier appel à find_safe_path calcule le
+plan complet ; les appels suivants se resynchronisent avec la forêt (cases nouvellement en
+feu, déplacement de S) et ne retraitent que la région affectée, avec l'offset k_m du papier
+pour ne pas recalculer les clés existantes quand S se déplace.
+La file de priorité utilise la suppression paresseuse : les entrées obsolètes sont ignorées
+au pop au lieu d'être retirées (list.remove + heapify serait O(n) par mise à jour).
 """
 
-from heapq import heapify, heappop, heappush
+from heapq import heappop, heappush
+from itertools import count
 from typing import TYPE_CHECKING
 
 from ..pathfinder import PathFinder, Pos
@@ -16,26 +19,21 @@ if TYPE_CHECKING:
     from ..forest import Forest
 
 Key = tuple[float, float]
+INF = float("inf")
 
 
 class DStarNode:
     def __init__(self, tree: Tree) -> None:
         self.tree = tree
-        self.g = float("inf")  # Estimation du coût depuis l'arbre jusqu'à la sortie
-        self.rhs = float("inf")  # Coût estimé (one-step lookahead)
-        self.key: Key | None = None  # Clé de priorité pour D*
+        self.g = INF  # Coût estimé de l'arbre jusqu'à la sortie
+        self.rhs = INF  # Coût one-step lookahead
+        self.queue_key: Key | None = None  # Clé de la dernière insertion dans la file
+        self.in_queue = False
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, DStarNode):
             return NotImplemented
         return self.tree == other.tree
-
-    def __lt__(self, other: "DStarNode") -> bool:
-        if self.key is None:
-            return False
-        if other.key is None:
-            return True
-        return self.key < other.key
 
     def __hash__(self) -> int:
         return hash(self.tree)
@@ -44,133 +42,163 @@ class DStarNode:
 class DStarPathFinder(PathFinder):
     def __init__(self, forest: "Forest") -> None:
         super().__init__(forest)
-        self.states: dict[Pos, DStarNode] = {}  # Etats D* de la forêt
-        self.queue: list[DStarNode] = []  # File de priorité pour D*
-        self.start: DStarNode | None = None
-        self.goal: DStarNode | None = None
-        self.initialize_states()
+        self.goal_pos: Pos = self.exits[0]
+        self.states: dict[Pos, DStarNode] = {
+            pos: DStarNode(tree) for pos, tree in forest.trees.items()
+        }
+        self.start = self.states[self.start_pos]
+        self.goal = self.states[self.goal_pos]
+        self.queue: list[tuple[Key, int, DStarNode]] = []
+        self._counter = count()
+        self.k_m = 0.0
+        # Décalage temporel : fire_times est relatif à l'état du feu à la construction
+        self._ticks0 = forest.fire_ticks
+        self._burning = {pos for pos, tree in forest.trees.items() if tree.state == 1}
+        self._safe: dict[Pos, bool] = {}
+        self._refresh_safety()
+        self._initialized = False
+        self.expansions = 0  # Compteur de pops utiles (instrumentation des benchmarks)
 
-    def initialize_states(self) -> None:
-        """Convertit la forêt en états pour D*"""
-        for (x, y), tree in self.forest.trees.items():
-            self.states[(x, y)] = DStarNode(tree)
-
-    def calculate_key(self, state: DStarNode | None) -> Key:
+    def _refresh_safety(self) -> list[Pos]:
         """
-        Calcule la clé de priorité pour un état
-        k1 = min(g, rhs) + h(state)  # f-value avec heuristique
-        k2 = min(g, rhs)             # tie-breaker
+        Recalcule le statut sûr/condamné de chaque case praticable et retourne celles
+        qui ont changé. La recherche arrière ne connaît pas l'instant d'arrivée sur une
+        case : la distance de Manhattan depuis S (plus les ticks écoulés) sert de borne
+        inférieure — une case qui brûle avant cette borne est garantie mortelle.
+        Balayage O(V) en opérations simples ; le travail coûteux (tas, rhs) reste local.
         """
-        if state is None:
-            return (float("inf"), float("inf"))
-        k1 = min(state.g, state.rhs) + self.heuristic(state)
-        k2 = min(state.g, state.rhs)
-        return (k1, k2)
+        elapsed = self.forest.fire_ticks - self._ticks0
+        flips = []
+        for pos, tree in self.forest.trees.items():
+            if tree.state != 2:
+                continue
+            safe = not self.will_burn(pos, elapsed + self.manhattan_distance(self.start_pos, pos))
+            if self._safe.get(pos) != safe:
+                self._safe[pos] = safe
+                flips.append(pos)
+        return flips
 
-    def heuristic(self, state: DStarNode) -> float:
-        """Distance de Manhattan jusqu'à la sortie, inf si la case n'est pas praticable"""
-        if state.tree.state != 2:
-            return float("inf")
-        assert self.goal is not None
-        return self.manhattan_distance(
-            (state.tree.x, state.tree.y), (self.goal.tree.x, self.goal.tree.y)
-        )
+    def _sync_with_forest(self) -> None:
+        """Absorbe les changements survenus depuis le dernier appel (feu, déplacement de S)"""
+        new_start = self.forest.start_pos
+        if new_start != self.start_pos:
+            self.k_m += self.manhattan_distance(self.start_pos, new_start)
+            self.start_pos = new_start
+            self.start = self.states[new_start]
 
-    def get_walkable_neighbors(self, state: DStarNode) -> list[DStarNode]:
+        newly_burned = []
+        for pos, tree in self.forest.trees.items():
+            if tree.state == 1 and pos not in self._burning:
+                self._burning.add(pos)
+                newly_burned.append(pos)
+
+        for pos in set(newly_burned) | set(self._refresh_safety()):
+            node = self.states[pos]
+            self.update_vertex(node)
+            for neighbor in node.tree.get_neighbors(self.forest):
+                self.update_vertex(self.states[(neighbor.x, neighbor.y)])
+
+    def calculate_key(self, node: DStarNode) -> Key:
+        """k1 = min(g, rhs) + h(node, start) + k_m ; k2 = min(g, rhs) en tie-breaker"""
+        k2 = min(node.g, node.rhs)
+        h = self.manhattan_distance((node.tree.x, node.tree.y), self.start_pos)
+        return (k2 + h + self.k_m, k2)
+
+    def _push(self, node: DStarNode, key: Key) -> None:
+        node.queue_key = key
+        node.in_queue = True
+        heappush(self.queue, (key, next(self._counter), node))
+
+    def _peek(self) -> tuple[Key, DStarNode] | tuple[None, None]:
+        """Sommet valide de la file, en purgeant les entrées obsolètes"""
+        while self.queue:
+            key, _, node = self.queue[0]
+            if node.in_queue and key == node.queue_key:
+                return key, node
+            heappop(self.queue)
+        return None, None
+
+    def get_walkable_neighbors(self, node: DStarNode) -> list[DStarNode]:
         """Voisins praticables (état 2) et non condamnés par le feu"""
         walkable = []
-        for neighbor in state.tree.get_neighbors(self.forest):
+        for neighbor in node.tree.get_neighbors(self.forest):
             pos = (neighbor.x, neighbor.y)
-            if neighbor.state == 2 and self._is_safe(pos):
+            if neighbor.state == 2 and self._safe.get(pos, False):
                 walkable.append(self.states[pos])
         return walkable
 
-    def _is_safe(self, pos: Pos) -> bool:
-        """
-        La recherche arrière ne connaît pas l'instant d'arrivée sur une case :
-        on utilise la distance de Manhattan depuis S comme borne inférieure.
-        Une case qui brûle avant cette borne est garantie mortelle.
-        """
-        return not self.will_burn(pos, self.manhattan_distance(self.start_pos, pos))
-
-    def update_vertex(self, state: DStarNode) -> None:
-        """
-        Met à jour un sommet dans la file de priorité
-        - Calcule le rhs (coût estimé one-step)
-        - Met à jour la clé si g ≠ rhs
-        - Gère l'insertion/suppression dans la queue
-        """
-        if state.tree.state != 2:
+    def update_vertex(self, node: DStarNode) -> None:
+        """Recalcule le rhs d'un sommet et le (ré)insère dans la file s'il est incohérent"""
+        if node.tree.state != 2:
+            node.in_queue = False
             return
-
-        if state != self.goal:
-            min_cost = float("inf")
-            for neighbor in self.get_walkable_neighbors(state):
-                cost = self.get_cost(state, neighbor) + neighbor.g
-                min_cost = min(min_cost, cost)
-            state.rhs = min_cost
-
-        if state in self.queue:
-            self.queue.remove(state)
-            heapify(self.queue)  # list.remove casse l'invariant du tas
-        if state.g != state.rhs:
-            state.key = self.calculate_key(state)
-            heappush(self.queue, state)
+        if node != self.goal:
+            costs = [
+                self.get_cost(node, neighbor) + neighbor.g
+                for neighbor in self.get_walkable_neighbors(node)
+            ]
+            node.rhs = min(costs) if costs else INF
+        node.in_queue = False  # Suppression paresseuse de l'éventuelle entrée précédente
+        if node.g != node.rhs:
+            self._push(node, self.calculate_key(node))
 
     def find_safe_path(self) -> list[Pos] | None:
         """
-        Trouve un chemin sûr en utilisant D*
-        Returns:
-            Liste des coordonnées du chemin ou None si pas de chemin
+        Premier appel : plan complet. Appels suivants sur la même instance :
+        resynchronisation avec la forêt puis replanification incrémentale.
         """
-        self.start = self.states[self.start_pos]
-        self.goal = self.states[self.exits[0]]
-
-        self.goal.rhs = 0
-        self.goal.key = self.calculate_key(self.goal)
-        heappush(self.queue, self.goal)
+        if not self._initialized:
+            self.goal.rhs = 0
+            self._push(self.goal, self.calculate_key(self.goal))
+            self._initialized = True
+        else:
+            self._sync_with_forest()
 
         self.compute_shortest_path()
+        return self._extract_path()
 
-        # Reconstruit le chemin
-        path = []
+    def compute_shortest_path(self) -> None:
+        """Propage les mises à jour jusqu'à cohérence du start (boucle du papier D* Lite)"""
+        while True:
+            top_key, top = self._peek()
+            if top is None or top_key is None:
+                break
+            start_key = self.calculate_key(self.start)
+            if not (top_key < start_key or self.start.rhs != self.start.g):
+                break
+            heappop(self.queue)
+            top.in_queue = False
+            self.expansions += 1
+
+            k_new = self.calculate_key(top)
+            if top_key < k_new:
+                # Clé périmée (déplacement de S via k_m) : réinsertion sans retraitement
+                self._push(top, k_new)
+            elif top.g > top.rhs:
+                top.g = top.rhs
+                for neighbor in self.get_walkable_neighbors(top):
+                    self.update_vertex(neighbor)
+            else:
+                top.g = INF
+                self.update_vertex(top)
+                for neighbor in self.get_walkable_neighbors(top):
+                    self.update_vertex(neighbor)
+
+    def _extract_path(self) -> list[Pos] | None:
+        if self.start.g == INF:
+            return None
+        path = [self.start_pos]
         current = self.start
         while current != self.goal:
-            path.append((current.tree.x, current.tree.y))
             neighbors = self.get_walkable_neighbors(current)
             if not neighbors:
                 return None
             current = min(neighbors, key=lambda s: self.get_cost(current, s) + s.g)
-            if current.g == float("inf"):
+            if current.g == INF:
                 return None
-        path.append((self.goal.tree.x, self.goal.tree.y))
+            path.append((current.tree.x, current.tree.y))
         return path
 
-    def compute_shortest_path(self) -> None:
-        """
-        Calcule le chemin le plus court
-        - Propage les mises à jour jusqu'à cohérence
-        - Met à jour g et rhs
-        - Maintient la file de priorité
-        """
-        assert self.start is not None
-        while self.queue and (
-            self.queue[0].key < self.calculate_key(self.start) or self.start.rhs != self.start.g
-        ):
-            current = heappop(self.queue)
-
-            if current.g > current.rhs:
-                current.g = current.rhs
-                for neighbor in self.get_walkable_neighbors(current):
-                    self.update_vertex(neighbor)
-            else:
-                current.g = float("inf")
-                self.update_vertex(current)
-                for neighbor in self.get_walkable_neighbors(current):
-                    self.update_vertex(neighbor)
-
     def get_cost(self, state1: DStarNode, state2: DStarNode) -> float:
-        """Coût entre deux états adjacents : inf si destination en feu, 1 sinon"""
-        if state2.tree.state == 1:
-            return float("inf")
-        return 1
+        """Coût uniforme ; point d'extension pour des coûts pondérés par le risque"""
+        return 1.0
