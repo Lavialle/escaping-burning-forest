@@ -9,7 +9,7 @@ Implémentation d'un algorithme de recherche du plus court chemin pour trouver d
   - [Breadth-First Search](src/escaping_burning_forest/algorithms/bfs.py) : Garantit le chemin avec le moins d'étapes, approche greedy consommatrice de mémoire, peu adapté pour les grands graphes ;
   - [Dijkstra](src/escaping_burning_forest/algorithms/dijkstra.py) : Garantit le plus court chemin en termes de coût total, plus adapté si on ajoute des coûts variables, équivalent à A* avec une heuristique nulle ;
   - [A*](src/escaping_burning_forest/algorithms/astar.py) : Utilise une heuristique pour guider la recherche, performances dépendantes de la taille de la grille ;
-  - [D* Lite](src/escaping_burning_forest/algorithms/dstar.py) : Optimisé pour les environnements dynamiques — l'instance persiste entre les ticks et replanifie incrémentalement (offset k_m, file de priorité à suppression paresseuse), seule la région affectée par les changements est retraitée ;
+  - [D* Lite](src/escaping_burning_forest/algorithms/dstar.py) : Optimisé pour les environnements dynamiques - l'instance persiste entre les ticks et replanifie incrémentalement (offset k_m, file de priorité à suppression paresseuse), seule la région affectée par les changements est retraitée ;
 - Affichage de la grille initiale et sortie de la trajectoire au format `UDLR`
 - Tests unitaires et benchmarks
 
@@ -30,26 +30,26 @@ uv run autotraj <path/to/grid.txt> [algorithme]
 ### Arguments
 - `path/to/grid.txt` : Chemin vers le fichier de grille (requis)
 - `algorithme` : Algorithme à utiliser (défaut: dstar)
-  - `bfs` : Complexité temporelle en O(|V| + |E|)
+  - `bfs` : Complexité temporelle en $\mathcal{O}(|V| + |E|)$
     - Plus simple à implémenter
     - Explore niveau par niveau
-    - Mémoire : O(|V|) pour stocker la file
-  - `dijkstra` : Complexité temporelle en O((|V| + |E|) log |V|)
+    - Mémoire : $\mathcal{O}(|V|)$ pour stocker la file
+  - `dijkstra` : Complexité temporelle en $\mathcal{O}((|V| + |E|) \cdot \log |V|)$
     - Garantit le plus court chemin
     - Adapté aux graphes pondérés
-    - Mémoire : O(|V|) pour la file de priorité
-  - `astar` : Complexité temporelle en O(b^d) où b=facteur de branchement, d=profondeur
+    - Mémoire : $\mathcal{O}(|V|)$ pour la file de priorité
+  - `astar` : Complexité temporelle en $\mathcal{O}(b^d)$ où $b$=facteur de branchement, $d$=profondeur
     - Plus efficace que Dijkstra avec une bonne heuristique
     - Dépend fortement de la qualité de l'heuristique
-    - Mémoire : O(b^d) dans le pire cas
-  - `dstar` : Complexité temporelle en O(k log k) où k=nombre de noeuds affectés
+    - Mémoire : $\mathcal{O}(b^d)$ dans le pire cas
+  - `dstar` : Complexité temporelle en $\mathcal{O}(k \cdot \log ~k)$ où $k$=nombre de noeuds affectés
     - Optimal pour environnements dynamiques
     - Réutilise les calculs précédents
-    - Mémoire : O(|V|) pour stocker les états
+    - Mémoire : $\mathcal{O}(|V|)$ pour stocker les états
     
-où |V| = nombre de nœuds (cases accessibles)
+où $|V|$ = nombre de nœuds (cases accessibles)
 
-   |E| = nombre d'arêtes (connexions entre cases, ici 4|V| max)
+   $|E|$ = nombre d'arêtes (connexions entre cases, ici $4|V|$ max)
 
 ## Format de la grille
 La grille doit être un fichier texte contenant :
